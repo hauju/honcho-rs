@@ -606,3 +606,28 @@ async fn conclusions_view_scopes_filters_and_creates() {
     let err = view.get("c3").await.unwrap_err();
     assert!(matches!(err, Error::NotFound(_)));
 }
+
+#[tokio::test]
+async fn a_redirect_is_not_followed() {
+    let server = MockServer::start().await;
+    let elsewhere = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(308)
+                .insert_header("location", format!("{}/v3/workspaces", elsewhere.uri())),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(workspace_json()))
+        .expect(0)
+        .mount(&elsewhere)
+        .await;
+    let honcho = Honcho::builder()
+        .base_url(server.uri())
+        .api_key("test-key")
+        .workspace_id(WS)
+        .build()
+        .unwrap();
+    assert!(honcho.peer("p").await.is_err());
+}

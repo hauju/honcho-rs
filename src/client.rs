@@ -132,9 +132,12 @@ impl HonchoBuilder {
         }
         headers.extend(self.headers);
 
+        // A redirect would carry the request's body to whatever host it
+        // names; Honcho never sends one.
         let http = reqwest::Client::builder()
             .default_headers(headers)
             .timeout(self.timeout.unwrap_or(DEFAULT_TIMEOUT))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| Error::Config(e.to_string()))?;
 
